@@ -2,10 +2,14 @@ site_name: Alpha-Factory Docs
 site_url: https://montrealai.github.io/AGI-Alpha-Agent-v0/
 repo_url: https://github.com/MontrealAI/AGI-Alpha-Agent-v0
 docs_dir: docs
+exclude_docs: |
+  # The invention-study README is published as a raw download by its hook.
+  /reports/invention-automation-research-v1/README.md
 hooks:
   - scripts/mkdocs_assets.py
   - scripts/mkdocs_release_links.py
   - scripts/mkdocs_computer_use_study.py
+  - scripts/mkdocs_invention_study.py
 plugins:
   - search
   - exclude:
