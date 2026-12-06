@@ -5,7 +5,7 @@ import { open, lstat, realpath, link, unlink } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
-import { runNativeHandoff, inspectNativeReturn, LIMITS } from './continuity.mjs';
+import { runNativeHandoff, inspectNativeHandoff, inspectNativeReturn, LIMITS } from './continuity.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ROOT_MODULES = Object.freeze([
@@ -102,9 +102,50 @@ export async function runHandoffFile(input, output) {
         authority: 'none', independentlyQualified: false, settlement: 'not-connected' };
 }
 
+/** Export the validated work orders before any SOVEREIGN funding decision. */
+export async function inspectSovereignOrder(input) {
+    const raw = await readBoundedFile(input);
+    const checked = await inspectNativeHandoff(raw);
+    const sourceSha256 = await computeInstalledSourceHash();
+    if (checked.handoff.runtimeSourceHash !== sourceSha256) throw Error('SOVEREIGN_SOURCE_DRIFT');
+    return {
+        schema: 'alpha.sovereign-order.v1',
+        handoffSha256: sha256(raw),
+        sourceSha256,
+        jobs: checked.compilation.graph.nodes,
+    };
+}
+
+/** Recompute the catalog result and fingerprint the original bytes for a separate reviewer. */
+export async function inspectSovereignEvidence(input, returned) {
+    const handoff = await readBoundedFile(input), result = await readBoundedFile(returned);
+    const checked = await inspectNativeReturn(handoff, result);
+    const sourceSha256 = await computeInstalledSourceHash();
+    if (checked.handoff.runtimeSourceHash !== sourceSha256) throw Error('SOVEREIGN_SOURCE_DRIFT');
+    return {
+        schema: 'alpha.sovereign-evidence.v1',
+        handoffSha256: sha256(handoff),
+        returnSha256: sha256(result),
+        sourceSha256,
+        orders: checked.compilation.graph.nodes.map(({ jobId, missionId, digest }) => ({
+            jobId, missionId, digest,
+        })),
+        artifactSha256: Object.fromEntries(checked.files.map(file => [file.name, sha256(file.content)])),
+        scope: 'recomputed-catalog-output',
+    };
+}
+
 async function main(args) {
+    if (args[0] === 'sovereign-order' && args.length === 2) {
+        process.stdout.write(JSON.stringify(await inspectSovereignOrder(args[1])) + '\n');
+        return;
+    }
+    if (args[0] === 'sovereign-evidence' && args.length === 3) {
+        process.stdout.write(JSON.stringify(await inspectSovereignEvidence(args[1], args[2])) + '\n');
+        return;
+    }
     if (args.length !== 2) {
-        throw Error('Usage: node examples/successor-alpha/native-cli.mjs HANDOFF.json NEW-RETURN.json');
+        throw Error('Use HANDOFF NEW-RETURN, sovereign-order HANDOFF, or sovereign-evidence HANDOFF RETURN.');
     }
     const result = await runHandoffFile(args[0], args[1]);
     process.stdout.write(JSON.stringify(result) + '\n');

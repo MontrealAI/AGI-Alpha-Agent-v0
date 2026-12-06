@@ -71,6 +71,32 @@ test('host process refuses a stale source commitment and creates no output', asy
     });
 });
 
+test('SOVEREIGN exports bind the verified order and result without signing or changing the original files', async () => {
+    await temporary(async directory => {
+        const input = join(directory, 'handoff.json'), output = join(directory, 'return.json');
+        await writeFile(input, handoff);
+        assert.equal(run(input, output).status, 0);
+        const call = args => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', cwd: directory });
+        const exported = call(['sovereign-order', input]);
+        const evidence = call(['sovereign-evidence', input, output]);
+        assert.equal(exported.status, 0, exported.stderr);
+        assert.equal(evidence.status, 0, evidence.stderr);
+        const order = JSON.parse(exported.stdout), result = JSON.parse(evidence.stdout);
+        assert.equal(order.schema, 'alpha.sovereign-order.v1');
+        assert.equal(order.sourceSha256, sourceHash);
+        assert.equal(result.handoffSha256, order.handoffSha256);
+        assert.ok(order.jobs.length > 0);
+        assert.deepEqual(result.orders, order.jobs.map(({ jobId, missionId, digest }) => ({
+            jobId, missionId, digest,
+        })));
+        assert.match(result.artifactSha256['exact-result.json'], /^[0-9a-f]{64}$/);
+        assert.equal(await readFile(input, 'utf8'), handoff);
+        assert.deepEqual((await readdir(directory)).sort(), ['handoff.json', 'return.json']);
+        await writeFile(output, '{}');
+        assert.notEqual(call(['sovereign-evidence', input, output]).status, 0);
+    });
+});
+
 test('existing output survives both successful-input and malformed-input attempts unchanged', async () => {
     await temporary(async directory => {
         const input = join(directory, 'handoff.json'), output = join(directory, 'kept.json');

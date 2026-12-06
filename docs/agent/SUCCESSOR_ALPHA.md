@@ -12,6 +12,23 @@ different formulation could produce a better result. Keep the work product, evid
 Mission preparation is free and needs no account, model or wallet. A configured native executor and model
 perform the Computer Use work. An optional catalog worked example remains available locally without a provider.
 
+## SOVEREIGN TEST catalog work / Travaux sur le réseau d’essai SOVEREIGN
+
+For an existing catalog handoff, use the installed native CLI to export its
+validated work orders. After the native run, use the same CLI to recompute the
+result and export exact evidence digests for a Fleet reviewer.
+
+```sh
+umask 077
+node examples/successor-alpha/native-cli.mjs sovereign-order handoff.json > alpha-order.json
+node examples/successor-alpha/native-cli.mjs handoff.json return.json
+node examples/successor-alpha/native-cli.mjs sovereign-evidence handoff.json return.json > alpha-manifest.json
+```
+
+Conservez le dossier original et la réponse dans l’espace privé de l’opérateur.
+Les exports engagent les octets exacts. Le registre SOVEREIGN exige des conditions
+TEST et une signature explicite par rôle. [Parcours coordonné](https://github.com/MontrealAI/AGIJobManager/blob/main/docs/successor/SOVEREIGN_TEST.md)
+
 Version **1.35.0** adds the Computer Use path below while preserving the catalog journey. The matching
 published manifest and acceptance evidence identify delivery; a source version alone does not.
 Published **v1.34.0** retains its original catalog scope and immutable evidence.
